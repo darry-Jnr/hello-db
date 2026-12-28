@@ -1,0 +1,16 @@
+{
+  "name": "hello-db",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Tiny test app: an HTML page that saves names to a PostgreSQL database.",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
+  }
+}

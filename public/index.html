@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Caldra test: say hello</title>
+    <style>
+      body { font-family: system-ui, sans-serif; background: #f5f4f0; color: #16222a; margin: 0; }
+      main { max-width: 32rem; margin: 0 auto; padding: 3rem 1.25rem; }
+      h1 { font-size: 2rem; letter-spacing: -0.03em; margin: 0 0 0.5rem; }
+      p.sub { color: #5b6870; margin: 0 0 2rem; }
+      form { display: flex; gap: 0.5rem; }
+      input { flex: 1; padding: 0.8rem 1rem; font-size: 1rem; border: 1px solid #c9ced1; border-radius: 0.75rem; background: #fff; }
+      button { padding: 0.8rem 1.25rem; font-size: 1rem; border: 0; border-radius: 999px; background: #12232f; color: #f5f4f0; cursor: pointer; }
+      button:disabled { opacity: 0.5; cursor: wait; }
+      #status { min-height: 1.5rem; margin: 0.75rem 0 1.5rem; color: #1f6685; }
+      #status.error { color: #b42318; }
+      ul { list-style: none; padding: 0; margin: 0; }
+      li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.8rem 0; border-top: 1px solid #e9e8e3; }
+      li small { color: #5b6870; white-space: nowrap; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Say hello</h1>
+      <p class="sub">Type your name. It is saved in a real PostgreSQL database.</p>
+
+      <form id="form">
+        <input id="name" name="name" maxlength="50" placeholder="Your name" autocomplete="off" required />
+        <button id="send" type="submit">Save</button>
+      </form>
+      <p id="status" role="status"></p>
+
+      <ul id="list"></ul>
+    </main>
+
+    <script>
+      const form = document.getElementById("form");
+      const input = document.getElementById("name");
+      const send = document.getElementById("send");
+      const statusEl = document.getElementById("status");
+      const list = document.getElementById("list");
+
+      function say(text, isError) {
+        statusEl.textContent = text;
+        statusEl.className = isError ? "error" : "";
+      }
+
+      // textContent (never innerHTML), so a name can never run as code
+      function render(rows) {
+        list.replaceChildren(
+          ...rows.map((row) => {
+            const li = document.createElement("li");
+            const name = document.createElement("span");
+            name.textContent = row.name;
+            const time = document.createElement("small");
+            time.textContent = new Date(row.created_at).toLocaleString();
+            li.append(name, time);
+            return li;
+          }),
+        );
+      }
+
+      async function load() {
+        try {
+          const res = await fetch("/api/visitors");
+          if (!res.ok) throw new Error();
+          render(await res.json());
+        } catch {
+          say("Could not load names.", true);
+        }
+      }
+
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        send.disabled = true;
+        say("Saving...");
+        try {
+          const res = await fetch("/api/visitors", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name: input.value }),
+          });
+          const body = await res.json();
+          if (!res.ok) throw new Error(body.error || "Could not save.");
+          input.value = "";
+          say("Saved to the database ✓");
+          await load();
+        } catch (err) {
+          say(err.message, true);
+        } finally {
+          send.disabled = false;
+        }
+      });
+
+      load();
+    </script>
+  </body>
+</html>
